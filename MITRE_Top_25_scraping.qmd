@@ -1,0 +1,45 @@
+---
+title: "MITRE_Top_25_scraping"
+format: html
+---
+
+```{r}
+library(tidyverse)
+library(rvest)
+
+scrape_mitre_top25 <- function(url, year, table_num) {
+  tables <- read_html(url) |>
+    html_table()
+  
+  tables[[table_num]] |>
+    select(
+      cwe_rank = 1,
+      cwe_id = 2,
+      weakness_name = 3,
+      mitre_score = 4
+    ) |>
+    mutate(
+      cwe_rank = parse_number(as.character(cwe_rank)),
+      cwe_id = str_remove(cwe_id, "^ID:\\s*") |> str_trim(),
+      weakness_name = str_remove(weakness_name, "^Name:\\s*"),
+      mitre_score = parse_number(as.character(mitre_score)),
+      list_year = year
+    ) |>
+    filter(str_starts(cwe_id, "CWE-"))
+}
+
+mitre_2023 <- scrape_mitre_top25(paste0("https://cwe.", "mitre.org/top25/archive/2023/2023_top25_list.html"), 2023, 4)
+mitre_2024 <- scrape_mitre_top25(paste0("https://cwe.", "mitre.org/top25/archive/2024/2024_top25_list"), 2024, 4)
+
+mitre_2025 <- scrape_mitre_top25(paste0("https://cwe.", "mitre.org/top25/archive/2025/2025_top25_list.html#top25list"), 2025, 4)
+
+mitre_2026 <- scrape_mitre_top25(paste0("https://cwe.", "mitre.org/top25/archive/2026/2026_cwe_top25.html"), 2026, 4)
+
+mitre_all_years <- bind_rows(mitre_2023, mitre_2024,mitre_2025, mitre_2026) |>
+  arrange(list_year, cwe_rank)
+
+mitre_all_years |> print(n = 100)
+write_csv(mitre_all_years, "mitre_top25_clean.csv")
+
+```
+
