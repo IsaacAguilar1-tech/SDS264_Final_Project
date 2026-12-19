@@ -1,0 +1,70 @@
+---
+title: "Combining our data"
+format: html
+---
+
+```{r}
+#| message: false
+#| warning: false
+
+library(tidyverse)
+```
+
+We combine AI Sec Watch, the NVD descriptions, and the MITRE Top 25 into one table with one row per AI CVE.
+
+```{r}
+#| message: false
+#| warning: false
+
+ai <- read_csv("data/aisecwatch_v5.csv")
+nvd_text <- readRDS("data/nvd_text.rds")
+top25 <- read_csv("data/mitre_top25_clean.csv")
+
+ai_cves <- ai |>
+  filter(!is.na(cve_id), published_at >= as.Date("2023-01-01")) |>
+  distinct(cve_id, .keep_all = TRUE) |>
+  mutate(
+    month = floor_date(as.Date(published_at), "month"),
+    year = year(published_at)
+  )
+
+# check what the CWE column looks like
+ai_cves |> filter(!is.na(cwe_ids)) |> select(cwe_ids) |> head()
+```
+
+Each CVE is matched to the Top 25 list from the same year. If a CVE has more than one CWE, we keep the one with the best rank.
+
+```{r}
+ai_final <- ai_cves |>
+  select(cve_id, title, published_at, month, year, severity,
+         cvss_score, epss_score, attack_type, cwe_ids) |>
+  left_join(nvd_text |> select(cve_id, description), by = "cve_id")
+
+cve_top25 <- ai_final |>
+  select(cve_id, year, cwe_ids) |>
+  separate_longer_delim(cwe_ids, "; ") |>
+  inner_join(top25, by = c("cwe_ids" = "cwe_id", "year" = "list_year")) |>
+  group_by(cve_id) |>
+  slice_min(cwe_rank, n = 1, with_ties = FALSE) |>
+  ungroup() |>
+  select(cve_id, top25_cwe = cwe_ids, top25_rank = cwe_rank, top25_name = weakness_name)
+
+ai_final <- ai_final |>
+  left_join(cve_top25, by = "cve_id")
+
+write_csv(ai_final, "data/ai_final.csv")
+```
+
+```{r}
+nrow(ai_final)
+sum(is.na(ai_final$description))
+
+ai_final |>
+  filter(!is.na(cwe_ids)) |>
+  summarize(n = n(), in_top25 = mean(!is.na(top25_rank)))
+
+ai_final |>
+  filter(!is.na(top25_cwe)) |>
+  count(top25_cwe, top25_name, sort = TRUE) |>
+  head(10)
+```
