@@ -1,16 +1,22 @@
 ---
-title: "MITRE_Top_25_scraping"
+title: "MITRE Top 25 scraping"
 format: html
 ---
 
 ```{r}
+#| message: false
+
 library(tidyverse)
 library(rvest)
+```
 
+We scrape the CWE Top 25 Most Dangerous Software Weaknesses list from MITRE for 2023 to 2026. Our function gets the table from one year's page and cleans it.
+
+```{r}
 scrape_mitre_top25 <- function(url, year, table_num) {
   tables <- read_html(url) |>
     html_table()
-  
+
   tables[[table_num]] |>
     select(
       cwe_rank = 1,
@@ -27,19 +33,29 @@ scrape_mitre_top25 <- function(url, year, table_num) {
     ) |>
     filter(str_starts(cwe_id, "CWE-"))
 }
-
-mitre_2023 <- scrape_mitre_top25(paste0("https://cwe.", "mitre.org/top25/archive/2023/2023_top25_list.html"), 2023, 4)
-mitre_2024 <- scrape_mitre_top25(paste0("https://cwe.", "mitre.org/top25/archive/2024/2024_top25_list"), 2024, 4)
-
-mitre_2025 <- scrape_mitre_top25(paste0("https://cwe.", "mitre.org/top25/archive/2025/2025_top25_list.html#top25list"), 2025, 4)
-
-mitre_2026 <- scrape_mitre_top25(paste0("https://cwe.", "mitre.org/top25/archive/2026/2026_cwe_top25.html"), 2026, 4)
-
-mitre_all_years <- bind_rows(mitre_2023, mitre_2024,mitre_2025, mitre_2026) |>
-  arrange(list_year, cwe_rank)
-
-mitre_all_years |> print(n = 100)
-write_csv(mitre_all_years, "mitre_top25_clean.csv")
-
 ```
 
+We use `map2()` to run the function for every year. We wait 2 seconds between pages so we don't send too many requests to the site.
+
+```{r}
+urls <- c(
+  "https://cwe.mitre.org/top25/archive/2023/2023_top25_list.html",
+  "https://cwe.mitre.org/top25/archive/2024/2024_top25_list",
+  "https://cwe.mitre.org/top25/archive/2025/2025_top25_list.html",
+  "https://cwe.mitre.org/top25/archive/2026/2026_cwe_top25.html"
+)
+
+mitre_all_years <- map2(urls, 2023:2026, \(u, y) {
+  Sys.sleep(2)
+  scrape_mitre_top25(u, y, 4)
+}) |>
+  bind_rows() |>
+  arrange(list_year, cwe_rank)
+
+# should be 25 rows for each year
+count(mitre_all_years, list_year)
+
+write_csv(mitre_all_years, "data/mitre_top25_clean.csv")
+```
+
+The 2026 page has shorter weakness names (no part in parentheses, like "Cross-site Scripting"). This doesn't matter for us because we join on `cwe_id`.
