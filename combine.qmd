@@ -30,15 +30,24 @@ ai_cves <- ai |>
 
 # check what the CWE column looks like
 ai_cves |> filter(!is.na(cwe_ids)) |> select(cwe_ids) |> head()
+
+
+
 ```
 
 Each CVE is matched to the Top 25 list from the same year. If a CVE has more than one CWE, we keep the one with the best rank.
-
 ```{r}
 ai_final <- ai_cves |>
   select(cve_id, title, published_at, month, year, severity,
          cvss_score, epss_score, attack_type, cwe_ids) |>
   left_join(nvd_text |> select(cve_id, description), by = "cve_id")
+
+# one name for each CWE, from the newest year it was on the list
+cwe_names <- top25 |>
+  group_by(cwe_id) |>
+  slice_max(list_year, n = 1) |>
+  ungroup() |>
+  select(cwe_id, top25_name = weakness_name)
 
 cve_top25 <- ai_final |>
   select(cve_id, year, cwe_ids) |>
@@ -47,13 +56,16 @@ cve_top25 <- ai_final |>
   group_by(cve_id) |>
   slice_min(cwe_rank, n = 1, with_ties = FALSE) |>
   ungroup() |>
-  select(cve_id, top25_cwe = cwe_ids, top25_rank = cwe_rank, top25_name = weakness_name)
+  select(cve_id, top25_cwe = cwe_ids, top25_rank = cwe_rank) |>
+  left_join(cwe_names, by = c("top25_cwe" = "cwe_id"))
 
 ai_final <- ai_final |>
   left_join(cve_top25, by = "cve_id")
 
 write_csv(ai_final, "data/ai_final.csv")
 ```
+
+
 
 ```{r}
 nrow(ai_final)
@@ -67,4 +79,40 @@ ai_final |>
   filter(!is.na(top25_cwe)) |>
   count(top25_cwe, top25_name, sort = TRUE) |>
   head(10)
+```
+
+## Cleaning vendor names
+
+The `affected_vendors_raw` column has the real product and company names, but some are written different ways (like "langflow" and "ibm langflow oss"). We make them lower case, combine the obvious duplicates, and remove general words like "mcp server" that are not a product.
+
+
+
+```{r}
+vendors_clean <- ai_cves |>
+  select(cve_id, affected_vendors_raw) |>
+  separate_longer_delim(affected_vendors_raw, "; ") |>
+  mutate(
+    vendor = str_to_lower(str_squish(affected_vendors_raw)),
+    vendor = case_when(
+      str_detect(vendor, "langflow") ~ "langflow",
+      str_detect(vendor, "hugging ?face") ~ "hugging face",
+      str_detect(vendor, "open ?webui") ~ "open webui",
+      str_detect(vendor, "openclaw") ~ "openclaw",
+      str_detect(vendor, "^(mcp|model context protocol)( \\(.*\\))?( servers?)?$") ~ NA,
+      .default = vendor
+    )
+  ) |>
+  filter(!is.na(vendor), vendor != "") |>
+  distinct(cve_id, vendor)
+
+# one CVE can have more than one vendor, so this has more rows than ai_final
+nrow(vendors_clean)
+n_distinct(vendors_clean$cve_id)
+n_distinct(vendors_clean$vendor)
+
+vendors_clean |>
+  count(vendor, sort = TRUE) |>
+  print(n = 40)
+
+write_csv(vendors_clean, "data/vendors_clean.csv")
 ```

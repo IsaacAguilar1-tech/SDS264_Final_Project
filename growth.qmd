@@ -7,8 +7,6 @@ format:
     embed-resources: true
 ---
 
-## Setup
-
 ```{r}
 #| message: false
 #| warning: false
@@ -16,28 +14,22 @@ format:
 library(tidyverse)
 library(httr2)
 library(tidytext)
-
-
+library(gghighlight)
 ```
 
 ## Our question
 
-Has the number of AI-related vulnerabilities increased from 2023 to 2026, and are they a bigger share of all vulnerabilities?
+Has the number of AI-related vulnerabilities gone up from 2023 to 2026, and are they a bigger part of all vulnerabilities?
 
-Things to consider:
+We used two sources for this. AI Sec Watch (version 5.0) gives us the AI CVEs, and the NVD API gives us the total number of CVEs each month. We look at the share and not only the count, because the total number of CVEs goes up every year too.
 
-- The number of AI CVEs each month, from the AI Sec Watch dataset (version 5.0).
-- The number of all CVEs each month, from the NVD API.
+## Step 1: All CVEs per month from NVD
 
-We look at the share and not just the count, because the total number of CVEs also goes up every year.
-
-## Step 1: Number of all CVEs per month (NVD)
-
+This function asks NVD for one month. We only ask for 1 record, but the response still tells us the total for that month, so we didn't have to download everything to count it. NVD asks for 6 seconds between requests if you don't have a key.
 
 ```{r}
 count_cves <- function(month_start) {
   month_end <- month_start + months(1) - days(1)
-  message("Getting ", month_start)
 
   resp <- request("https://services.nvd.nist.gov/rest/json/cves/2.0") |>
     req_url_query(
@@ -55,22 +47,21 @@ count_cves <- function(month_start) {
   tibble(month = month_start, total_cves = resp$totalResults)
 }
 
-# skip a month if it fails
+# skip a month if it fails instead of stopping
 safe_count <- possibly(count_cves, otherwise = NULL)
 
-# Jan 2023 to Nov 2026 (Dec 2026 is not over yet)
+# we stop at November because December 2026 isn't over
 months_list <- seq(as.Date("2023-01-01"), as.Date("2026-11-01"), by = "month")
 ```
 
-The loop takes about 6 minutes, so we ran it once and saved the result.
+This takes about 6 minutes, so we ran it once and saved it.
 
 ```{r}
 #| eval: false
 
-results <- map(months_list, safe_count)
-nvd_monthly <- bind_rows(results)
+nvd_monthly <- map(months_list, safe_count) |>
+  bind_rows()
 
-dir.create("data", showWarnings = FALSE)
 write_csv(nvd_monthly, "data/nvd_monthly.csv")
 ```
 
@@ -78,14 +69,11 @@ write_csv(nvd_monthly, "data/nvd_monthly.csv")
 #| message: false
 
 nvd_monthly <- read_csv("data/nvd_monthly.csv")
-
-nrow(nvd_monthly)
-summary(nvd_monthly$total_cves)
 ```
 
 ## Step 2: AI CVEs from AI Sec Watch
 
-We keep only records with a CVE ID from 2023 on, and each CVE only once.
+We only kept records that have a CVE ID and are from 2023 or later. Some CVEs were in the data more than once, so we kept each one once.
 
 ```{r}
 #| eval: false
@@ -104,13 +92,13 @@ ai_cves <- ai |>
   filter(!is.na(cve_id), published_at >= as.Date("2023-01-01")) |>
   distinct(cve_id, .keep_all = TRUE) |>
   mutate(month = floor_date(as.Date(published_at), "month"))
-
-nrow(ai_cves)
 ```
 
-## Step 3: Combine and plot the share
+This leaves 7,071 AI CVEs.
 
-We join the AI counts to the NVD totals by month. We also made a share without OpenClaw, because it had a lot of CVEs in 2026 (see step 4).
+## Step 3: AI CVEs as a share of all CVEs
+
+We joined the monthly AI counts to the NVD totals. We also made a second share without OpenClaw, since one product had a lot of CVEs in 2026 (more on that in step 4).
 
 ```{r}
 growth <- ai_cves |>
@@ -132,7 +120,7 @@ growth <- ai_cves |>
 write_csv(growth, "data/growth.csv")
 ```
 
-Some CVEs have no vendor, so `%in% TRUE` counts them as "not OpenClaw" instead of `NA`.
+Some CVEs don't have a vendor, so we used `%in% TRUE` to count those as not OpenClaw instead of getting `NA`.
 
 ```{r}
 growth |>
@@ -150,7 +138,7 @@ growth |>
   )
 ```
 
-The share drops at the end of 2026, so we also plotted the count:
+The share goes down at the end of 2026, so we wanted to see the count too.
 
 ```{r}
 ggplot(growth, aes(x = month, y = ai_cves)) +
@@ -158,11 +146,11 @@ ggplot(growth, aes(x = month, y = ai_cves)) +
   labs(x = NULL, y = "AI-related CVEs", title = "Number of AI-related CVEs per month")
 ```
 
-The count keeps going up, so the share only drops because all CVEs grew faster.
+The count keeps going up. The share only drops because all CVEs went up even faster.
 
 ## Step 4: What causes the spikes?
 
-The 5 highest months before 2026:
+These are the 5 highest months before 2026:
 
 ```{r}
 spikes <- growth |>
@@ -173,7 +161,7 @@ spikes <- growth |>
 spikes
 ```
 
-Top 3 products in each of those months:
+And the top 3 products in each of those months:
 
 ```{r}
 ai_cves |>
@@ -185,7 +173,7 @@ ai_cves |>
   print(n = 15)
 ```
 
-Top products in 2026:
+In 2026 it looks different:
 
 ```{r}
 ai_cves |>
@@ -195,18 +183,42 @@ ai_cves |>
   head(10)
 ```
 
+OpenClaw shows up over and over. We used gghighlight (from my R Tip of the Day) to compare it to the other top products.
+
+```{r}
+#| message: false
+
+vendors_clean <- read_csv("data/vendors_clean.csv")
+
+top_products <- vendors_clean |>
+  count(vendor, sort = TRUE) |>
+  head(8) |>
+  pull(vendor)
+
+vendors_clean |>
+  filter(vendor %in% top_products) |>
+  left_join(ai_cves |> select(cve_id, month), by = "cve_id") |>
+  count(month, vendor) |>
+  complete(month, vendor, fill = list(n = 0)) |>
+  ggplot(aes(x = month, y = n, color = vendor)) +
+  geom_line(linewidth = 1) +
+  gghighlight(vendor == "openclaw") +
+  labs(x = NULL, y = "CVEs per month",
+       title = "OpenClaw compared to the other top 7 products")
+```
+
 ## Step 5: CVE descriptions from NVD
 
-AI Sec Watch only has summaries written by an AI model, so we got the real description of every CVE from NVD. We use these for the keyword check and the word analysis.
+AI Sec Watch only has short summaries that an AI model wrote, so we got the real description of every CVE from NVD. We need these for the keyword check and the words in step 7.
 
-NVD gives up to 2,000 CVEs per request, so some months need more than one page. With our API key we can go faster, so we wait 1 second.
+NVD gives up to 2,000 CVEs per request, so busy months take a few pages. We got an API key, which lets us go faster, so we only wait 1 second here. The key is saved in our `.Renviron` file and not in this file.
 
 ```{r}
 api_key <- Sys.getenv("NVD_API_KEY")
 
+# one page of up to 2,000 CVEs
 get_page <- function(month_start, start_index) {
   month_end <- month_start + months(1) - days(1)
-  message("Getting ", month_start, " starting at ", start_index)
 
   resp <- request("https://services.nvd.nist.gov/rest/json/cves/2.0") |>
     req_url_query(
@@ -222,6 +234,7 @@ get_page <- function(month_start, start_index) {
 
   Sys.sleep(1)
 
+  # keep the id, date, who reported it, and the english description
   map(resp$vulnerabilities, \(v) {
     english <- keep(v$cve$descriptions, \(d) d$lang == "en")
     tibble(
@@ -234,6 +247,7 @@ get_page <- function(month_start, start_index) {
     bind_rows()
 }
 
+# all the pages for one month
 get_month <- function(month_start, total) {
   starts <- seq(0, total - 1, by = 2000)
   map(starts, \(s) get_page(month_start, s)) |>
@@ -241,7 +255,7 @@ get_month <- function(month_start, total) {
 }
 ```
 
-The first time we ran it, NVD stopped us after a few months (error 429, too many requests). So we save each month to its own file, and if it stops we can run it again and it skips the months we already have.
+The first time we ran this, NVD blocked us after a few months (error 429, too many requests) and we lost everything. So we changed it to save each month to its own file. If it stops, we just run it again and it skips the months that are already saved.
 
 ```{r}
 #| eval: false
@@ -254,8 +268,7 @@ for (i in seq_len(nrow(nvd_monthly))) {
 
   if (file.exists(file)) next
 
-  month_data <- get_month(m, nvd_monthly$total_cves[i])
-  saveRDS(month_data, file)
+  saveRDS(get_month(m, nvd_monthly$total_cves[i]), file)
 }
 
 nvd_text <- list.files("data/nvd_months", full.names = TRUE) |>
@@ -267,38 +280,26 @@ saveRDS(nvd_text, "data/nvd_text.rds")
 
 ```{r}
 nvd_text <- readRDS("data/nvd_text.rds")
-
-nrow(nvd_text)
-sum(nvd_monthly$total_cves)
-n_distinct(nvd_text$cve_id)
 ```
 
-All three numbers match, so we got every CVE and no duplicates.
+We got 231,694 CVEs, which matches the totals from step 1.
 
 ### Why are there so many CVEs at the end of 2026?
 
-Late 2026 has over 16,000 CVEs a month, but 2023 had around 2,500. We checked if this was a mistake.
+In 2023 there were around 2,500 CVEs a month, but late 2026 had over 16,000. We wanted to make sure this wasn't a mistake, so we looked at who reported them in October 2026.
 
 ```{r}
-nvd_text |>
-  mutate(
-    month = floor_date(published, "month"),
-    rejected = str_detect(description, "^Rejected reason|\\*\\* REJECT") %in% TRUE
-  ) |>
-  filter(month >= as.Date("2026-06-01")) |>
-  count(month, rejected)
-
 nvd_text |>
   filter(floor_date(published, "month") == as.Date("2026-10-01")) |>
   count(source, sort = TRUE) |>
   head(10)
 ```
 
-The CVEs come from many different reporters (VulnCheck, GitHub, Microsoft, Oracle and others), not one big batch. So it looks like a real increase.
+They come from a lot of different reporters (VulnCheck, GitHub, Microsoft, Oracle and others), not one big batch, so it seems like a real increase.
 
 ## Step 6: Keyword check
 
-AI Sec Watch started collecting in February 2026, so we wanted to check if the 2026 jump is real. We searched every NVD description for AI words. This works the same way for every year.
+AI Sec Watch only started collecting in February 2026, so we were worried the 2026 jump might just be because of that. To check, we searched every NVD description for AI words. This works the same way for every year, so it's a fairer comparison.
 
 ```{r}
 ai_words <- c("large language model", "\\bllms?\\b", "prompt injection",
@@ -312,9 +313,6 @@ nvd_text <- nvd_text |>
     rejected = str_detect(description, "^Rejected reason|\\*\\* REJECT") %in% TRUE,
     ai_related = str_detect(description, regex(ai_pattern, ignore_case = TRUE)) %in% TRUE
   )
-
-count(nvd_text, rejected)
-count(nvd_text, ai_related)
 
 keyword_monthly <- nvd_text |>
   filter(!rejected) |>
@@ -333,12 +331,11 @@ growth |>
        title = "AI-related CVEs per month, counted two ways")
 ```
 
-
-
+The keyword count is lower because it only finds CVEs that use our words, but it goes up a lot in 2026 too. We also read 10 random matches, and 8 were clearly about AI. The other 2 only matched "chatbot" and might be simple chatbots.
 
 ## Step 7: Common words by attack type
 
-We joined the attack type from AI Sec Watch to the NVD descriptions by `cve_id`. Some CVEs have 2 attack types, so we split them.
+We joined the attack type from AI Sec Watch to the NVD descriptions by `cve_id`. Some CVEs have two attack types, so we split those into two rows.
 
 ```{r}
 ai_text <- ai_cves |>
@@ -346,11 +343,9 @@ ai_text <- ai_cves |>
   inner_join(nvd_text |> select(cve_id, description), by = "cve_id") |>
   filter(!is.na(attack_type)) |>
   separate_longer_delim(attack_type, "; ")
-
-count(ai_text, attack_type, sort = TRUE)
 ```
 
-We removed stop words, numbers, and words that are in almost every CVE. We also removed the words in the attack type's own name, because "prompt" and "injection" were always at the top for prompt injection. Then we used tf-idf to find words that are special to each type.
+We took out stop words, numbers, and words that are in almost every CVE like "vulnerability" and "version". We also took out the words in the attack type's own name, because "prompt" and "injection" were always on top for prompt injection, which doesn't tell us anything. Then we used tf-idf to find the words that are special to each type.
 
 ```{r}
 cve_words <- c("vulnerability", "version", "versions", "prior", "fixed",
@@ -360,13 +355,13 @@ word_tfidf <- ai_text |>
   unnest_tokens(word, description) |>
   anti_join(stop_words, by = "word") |>
   filter(!word %in% cve_words, !str_detect(word, "\\d")) |>
-  mutate(word = str_remove(word, "s$")) |>
+  mutate(word = str_remove(word, "(?<!s)s$")) |>
   filter(!str_detect(attack_type, fixed(word))) |>
   count(attack_type, word) |>
   bind_tf_idf(word, attack_type, n)
 ```
 
-`str_remove(word, "s$")` makes "commands" and "command" the same word. It's not perfect, for example "access" becomes "acces".
+The `str_remove()` line turns plurals like "commands" into "command" so they count as the same word. It skips words ending in "ss", so "access" stays the same.
 
 ```{r}
 plot_words <- function(type, n_words = 10, rank_by = "n") {
@@ -400,17 +395,19 @@ write_csv(word_tfidf, "data/word_tfidf.csv")
 
 ## What we found
 
-- **AI vulnerabilities are growing.** They went from less than 1% of all CVEs in 2023 to around 4–5% in 2026. This is still true without OpenClaw.
-- **The 2026 growth is real.** Our keyword search also grew a lot in 2026, from about 50 a month in January to about 280 in the fall. So the jump is not only because AI Sec Watch started collecting in 2026.
-- **OpenClaw made the 2026 peak bigger.** It had 189 CVEs in March and 171 in April 2026. With it the share reaches about 8%, without it about 5.7%.
-- **Earlier spikes were many tools at once.** March 2025 had 279 AI CVEs (6.7%), but the top product (gpt_academic) had only 18. June 2024 had 128 (4.0%), and the top product (lollms-webui) had 17.
-- **The share drops at the end of 2026, but the count does not.** All CVEs went up to over 16,000 a month, so AI is a smaller part even though AI CVEs kept going up.
-- **Prompt injection is mostly about AI agents.** The most specific words are "command", "tool", "mcp", "agent", "approval" and "shell". Most of these CVEs are about agents being tricked into running commands or using tools without the user saying yes.
+AI vulnerabilities are growing. In 2023 they were less than 1% of all CVEs, and in 2026 they were around 4 to 5%. This is still true when we take OpenClaw out.
+
+We think the 2026 growth is real and not just because AI Sec Watch started collecting that year. Our keyword search, which works the same for every year, also went up a lot in 2026, from about 50 a month in January to about 280 in the fall.
+
+OpenClaw made the 2026 peak a lot bigger. It had 189 CVEs in March and 171 in April. With OpenClaw the share gets to about 8%, and without it the highest is about 5.7%.
+
 
 ## Problems with our data
 
-- **AI Sec Watch started in February 2026** and 83% of its records are from 2026, so it may have missed older CVEs. Our keyword check helps, but it is not perfect.
-- **Our keyword search misses some AI CVEs** that don't use our words, and "chatbot" catches some that may not be AI.
-- **The last months may not be complete.** New CVEs keep getting added.
-- **Vendor names are messy.** We only searched for "openclaw", so other spellings would be missed.
-- **Attack types were labeled by an AI model**, so some may be wrong.
+AI Sec Watch started in February 2026 and 83% of its records are from 2026, so it probably missed some older CVEs. The keyword check helps with this but it isn't perfect. It misses AI CVEs that don't use any of our words, and "chatbot" picks up some that might not be AI.
+
+The last couple of months might not be complete yet, since new CVEs keep getting added.
+
+Vendor names are messy. For OpenClaw we only searched for "openclaw", so if it was spelled another way we missed it.
+
+The attack types in AI Sec Watch were labeled by an AI model, so some of them are probably wrong.
