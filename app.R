@@ -128,7 +128,7 @@ ui <- fluidPage(
                                 multiple = TRUE),
                  sliderInput("min_cvss", "Minimum CVSS score",
                              min = 0, max = 10, value = 0, step = 0.5, ticks = FALSE),
-                 p("Hover over a point to see the CVE. Click it to show it in the table.")
+                 p("Hover over a dot to see the numbers. Click it to see that tool's riskiest CVEs.")
                ),
                mainPanel(
                  fluidRow(
@@ -144,72 +144,6 @@ ui <- fluidPage(
     )
   )
 )
-
-  # ---- Tab 3 ----
-  picked_vendors <- reactive({
-    validate(need(length(input$vendors) > 0, "Pick at least one company or product."))
-
-    vendor_data |>
-      filter(vendor %in% input$vendors) |>
-      filter(cvss_score >= input$min_cvss | (input$min_cvss == 0 & is.na(cvss_score)))
-  })
-
-  # one row per tool, only CVEs that have both scores (EPSS 0 means not scored)
-  vendor_summary <- reactive({
-    picked_vendors() |>
-      filter(!is.na(cvss_score), epss_score > 0) |>
-      group_by(vendor) |>
-      summarize(
-        n = n(),
-        avg_cvss = mean(cvss_score),
-        pct_risky = mean(epss_score > 0.01)
-      ) |>
-      mutate(tip = paste0(vendor,
-                          "\n", n, " CVEs with scores",
-                          "\nAverage CVSS: ", round(avg_cvss, 1),
-                          "\nOver 1% chance of attack: ", scales::percent(pct_risky, accuracy = 1)))
-  })
-
-  output$vendor_plot <- renderPlot({
-    picked_vendors() |>
-      count(vendor) |>
-      ggplot(aes(x = n, y = fct_reorder(vendor, n))) +
-      geom_col(fill = navy) +
-      my_theme +
-      labs(x = "Number of CVEs", y = NULL, title = "CVEs per company or product")
-  })
-
-  output$scatter_plot <- renderGirafe({
-    p <- vendor_summary() |>
-      ggplot(aes(x = avg_cvss, y = pct_risky)) +
-      geom_point_interactive(aes(size = n, tooltip = tip, data_id = vendor),
-                             color = orange, alpha = 0.8) +
-      geom_text_repel(aes(label = vendor), size = 4.5, color = navy) +
-      scale_y_continuous(labels = scales::percent) +
-      scale_size(range = c(4, 14), guide = "none") +
-      my_theme +
-      labs(x = "Average CVSS score (how severe)",
-           y = "CVEs with over 1% chance of attack",
-           title = "How risky is each tool?",
-           subtitle = "Bigger dot = more CVEs. Top right = most risky.")
-
-    girafe(ggobj = p, width_svg = 7, height_svg = 5.5,
-           options = list(opts_selection(type = "single"),
-                          opts_hover(css = "stroke:black;stroke-width:2px;")))
-  })
-
-  output$clicked_table <- renderTable({
-    req(input$scatter_plot_selected)
-
-    picked_vendors() |>
-      filter(vendor %in% input$scatter_plot_selected,
-             !is.na(cvss_score), epss_score > 0) |>
-      arrange(desc(epss_score)) |>
-      head(10) |>
-      mutate(epss_score = scales::percent(epss_score, accuracy = 0.1)) |>
-      select(cve_id, vendor, title, severity, cvss_score, epss_score)
-  })
-}
 
 
 server <- function(input, output) {
@@ -368,9 +302,6 @@ server <- function(input, output) {
       mutate(epss_score = scales::percent(epss_score, accuracy = 0.1)) |>
       select(cve_id, vendor, title, severity, cvss_score, epss_score)
   })
-}
-
-})
 }
 
 shinyApp(ui, server)
