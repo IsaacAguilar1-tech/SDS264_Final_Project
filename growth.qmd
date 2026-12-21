@@ -21,7 +21,7 @@ library(gghighlight)
 
 Has the number of AI-related vulnerabilities gone up from 2023 to 2026, and are they a bigger part of all vulnerabilities?
 
-We used two sources for this. AI Sec Watch (version 5.0) gives us the AI CVEs, and the NVD API gives us the total number of CVEs each month. We look at the share and not only the count, because the total number of CVEs goes up every year too.
+We used two sources for this. AI Sec Watch gives us the AI CVEs, and the NVD API gives us the total number of CVEs each month. We look at the share and not only the count, because the total number of CVEs goes up every year too.
 
 ## Step 1: All CVEs per month from NVD
 
@@ -50,7 +50,7 @@ count_cves <- function(month_start) {
 # skip a month if it fails instead of stopping
 safe_count <- possibly(count_cves, otherwise = NULL)
 
-# we stop at November because December 2026 isn't over
+# Since December 2026 isn't over, we stopped at Nov
 months_list <- seq(as.Date("2023-01-01"), as.Date("2026-11-01"), by = "month")
 ```
 
@@ -98,7 +98,7 @@ This leaves 7,071 AI CVEs.
 
 ## Step 3: AI CVEs as a share of all CVEs
 
-We joined the monthly AI counts to the NVD totals. We also made a second share without OpenClaw, since one product had a lot of CVEs in 2026 (more on that in step 4).
+We joined the monthly AI counts to the NVD totals. We also made a second share without OpenClaw, since one product had a lot of CVEs in 2026.
 
 ```{r}
 growth <- ai_cves |>
@@ -161,7 +161,7 @@ spikes <- growth |>
 spikes
 ```
 
-And the top 3 products in each of those months:
+top 3 products in each of those months:
 
 ```{r}
 ai_cves |>
@@ -183,7 +183,7 @@ ai_cves |>
   head(10)
 ```
 
-OpenClaw shows up over and over. We used gghighlight (from my R Tip of the Day) to compare it to the other top products.
+OpenClaw shows up over and over. We used gghighlight package to compare it to the other top products. This will make easier for users to hover it.
 
 ```{r}
 #| message: false
@@ -211,7 +211,7 @@ vendors_clean |>
 
 AI Sec Watch only has short summaries that an AI model wrote, so we got the real description of every CVE from NVD. We need these for the keyword check and the words in step 7.
 
-NVD gives up to 2,000 CVEs per request, so busy months take a few pages. We got an API key, which lets us go faster, so we only wait 1 second here. The key is saved in our `.Renviron` file and not in this file.
+NVD gives up to 2,000 CVEs per request, so busy months take a few pages. We got an API key, which lets us go faster, so we only wait 1 second here. 
 
 ```{r}
 api_key <- Sys.getenv("NVD_API_KEY")
@@ -295,7 +295,7 @@ nvd_text |>
   head(10)
 ```
 
-They come from a lot of different reporters (VulnCheck, GitHub, Microsoft, Oracle and others), not one big batch, so it seems like a real increase.
+Most of them come from a lot of different reporters.
 
 ## Step 6: Keyword check
 
@@ -331,11 +331,10 @@ growth |>
        title = "AI-related CVEs per month, counted two ways")
 ```
 
-The keyword count is lower because it only finds CVEs that use our words, but it goes up a lot in 2026 too. We also read 10 random matches, and 8 were clearly about AI. The other 2 only matched "chatbot" and might be simple chatbots.
-
+The keyword count is lower because it only finds CVEs that use our words, but it goes up a lot in 2026 too. 
 ## Step 7: Common words by attack type
 
-We joined the attack type from AI Sec Watch to the NVD descriptions by `cve_id`. Some CVEs have two attack types, so we split those into two rows.
+We joined the attack type from AI Sec Watch to the NVD descriptions by `cve_id`. 
 
 ```{r}
 ai_text <- ai_cves |>
@@ -345,7 +344,7 @@ ai_text <- ai_cves |>
   separate_longer_delim(attack_type, "; ")
 ```
 
-We took out stop words, numbers, and words that are in almost every CVE like "vulnerability" and "version". We also took out the words in the attack type's own name, because "prompt" and "injection" were always on top for prompt injection, which doesn't tell us anything. Then we used tf-idf to find the words that are special to each type.
+We took out stop words, numbers, and words that are in almost every CVE like "vulnerability" and "version". We also took out the words in the attack type's own name, because "prompt" and "injection" were always on top for prompt injection, which doesn't tell us anything.
 
 ```{r}
 cve_words <- c("vulnerability", "version", "versions", "prior", "fixed",
@@ -361,7 +360,7 @@ word_tfidf <- ai_text |>
   bind_tf_idf(word, attack_type, n)
 ```
 
-The `str_remove()` line turns plurals like "commands" into "command" so they count as the same word. It skips words ending in "ss", so "access" stays the same.
+The `str_remove()` line turns plurals like "commands" into "command" so they count as the same word. 
 
 ```{r}
 plot_words <- function(type, n_words = 10, rank_by = "n") {

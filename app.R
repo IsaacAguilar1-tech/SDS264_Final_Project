@@ -39,7 +39,7 @@ attack_choices <- attack_counts |>
   filter(n >= 20) |>
   pull(attack_type)
 
-# attack types per month for the streamgraph ("other" is too big, so we leave it out)
+# attack types per month for the streamgraph
 attack_month <- attack_long |>
   filter(attack_type %in% attack_choices, attack_type != "other") |>
   count(month, attack_type) |>
@@ -59,6 +59,16 @@ top_vendors <- vendors |>
 ui <- fluidPage(
   theme = bs_theme(bootswatch = "flatly", primary = navy),
   
+  # a little css for the About page
+  tags$head(tags$style(HTML(paste0("
+    .about-card { background: #f7f9fc; border-left: 5px solid ", orange, ";
+                  border-radius: 10px; padding: 16px 22px; margin-bottom: 18px; }
+    .about-card h3 { color: ", navy, "; font-size: 22px; margin-top: 4px; }
+    .stat-box { background: ", navy, "; color: white; border-radius: 10px;
+                padding: 14px 18px; margin-bottom: 12px; text-align: center; }
+    .stat-number { font-size: 32px; font-weight: bold; color: ", orange, "; }
+  ")))),
+  
   titlePanel(
     div(
       h2("AI Security Vulnerabilities", style = paste0("color:", navy, "; font-weight:bold;")),
@@ -69,6 +79,69 @@ ui <- fluidPage(
   ),
   
   tabsetPanel(
+    
+    # About
+    tabPanel("About",
+             br(),
+             
+             # banner across the top
+             div(style = paste0("background: linear-gradient(90deg, ", navy, ", #3f6aa8);
+                                 color: white; padding: 28px 32px; border-radius: 12px;
+                                 margin-bottom: 24px;"),
+                 h2(icon("shield-halved"), " Are AI tools getting less safe?",
+                    style = "color: white; font-weight: bold; margin-top: 0;"),
+                 p("We looked at every reported security problem (CVE) in AI software from
+                    2023 to 2026, and compared it to all CVEs.",
+                   style = "font-size: 18px; margin-bottom: 0;")
+             ),
+             
+             fluidRow(
+               # left side: the text
+               column(8,
+                      div(class = "about-card",
+                          h3(icon("lightbulb"), " Why CVEs?"),
+                          p("More and more companies use AI tools now, like chatbots, AI agents
+                             and tools that run AI models. But these tools can have security
+                             problems too. When a security problem is reported, it gets an ID
+                             called a CVE. We wanted to see what AI CVEs look like from 2023 to 2026.")
+                      ),
+                      
+                      div(class = "about-card",
+                          h3(icon("circle-question"), " Our questions"),
+                          tags$ol(
+                            tags$li("Are AI-related vulnerabilities going up, and are they a bigger share of all CVEs?"),
+                            tags$li("How serious are they?"),
+                            tags$li("What kinds of attacks are they, and what words describe them?"),
+                            tags$li("Which companies or products have the most?")
+                          )
+                      ),
+                      
+                      div(class = "about-card",
+                          h3(icon("database"), " Our data"),
+                          tags$ul(
+                            tags$li(a("AI Sec Watch (version 5.0)",
+                                      href = "https://zenodo.org/records/24798063", target = "_blank"),),
+                            tags$li(a("National Vulnerability Database (NVD) API",
+                                      href = "https://nvd.nist.gov/developers/vulnerabilities", target = "_blank"),),
+                            tags$li(a("MITRE CWE Top 25",
+                                      href = "https://cwe.mitre.org/top25/", target = "_blank"),)
+                          )
+                      ),
+                      
+               ),
+               
+               # right side: picture and credits
+               column(4,
+                      img(src = "ai_security.svg", width = "100%",
+                          style = "border-radius: 12px; margin-bottom: 16px;"),
+                      p(icon("github"), " Source code: ",
+                        a("GitHub", href = "https://github.com/IsaacAguilar1-tech/SDS264_Final_Project",
+                          target = "_blank"),
+                        style = "margin-top: 16px;"),
+                      p("By Jimale and Isaac, SDS 264, Fall 2026", style = "color:gray;")
+               )
+             )
+    ),
     
     # Tab 1
     tabPanel("Trends",

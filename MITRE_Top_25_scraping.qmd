@@ -52,7 +52,6 @@ mitre_all_years <- map2(urls, 2023:2026, \(u, y) {
   bind_rows() |>
   arrange(list_year, cwe_rank)
 
-# should be 25 rows for each year
 count(mitre_all_years, list_year)
 
 write_csv(mitre_all_years, "data/mitre_top25_clean.csv")

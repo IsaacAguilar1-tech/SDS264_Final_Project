@@ -28,7 +28,6 @@ ai_cves <- ai |>
     year = year(published_at)
   )
 
-# check what the CWE column looks like
 ai_cves |> filter(!is.na(cwe_ids)) |> select(cwe_ids) |> head()
 
 
