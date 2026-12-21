@@ -5,6 +5,7 @@ library(ggiraph)
 library(ggstream)
 library(ggrepel)
 
+
 # data we saved from our qmd files
 trends <- read_csv("data/trends_severity.csv")
 keyword <- read_csv("data/keyword_monthly.csv")
