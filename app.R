@@ -74,8 +74,19 @@ ui <- fluidPage(
     # Overview tab
     tabPanel("Overview",
              br(),
-             p("The Rise of AI Security Vulnerabilities (2023-2026"),
-             p("As more companies use large language models (LLMs), AI agents and Model Context Protocol (MCP) servers, attackers are finding new ways to exploit them. We combined around 7,000 AI-related CVEs from AI Sec Watch, the National Vulnerability Database (NVD), and MITRE's Top 25 Weaknesses to see how threats are growing, and how they work, and which tools are effected."),
+             p("Authors: Jimale and Isaac"),
+             br(),
+             p("Introduction"),
+             p("As more companies use large language models (LLMs), AI agents and Model Context Protocol (MCP) servers, attackers are finding new ways to exploit them. In this project, we investigate four main qustions:"),
+             p("1. Has the number of AI-related vulnerabilities increased from 2023 to 2026?"),
+             p("2, What are the most common types of AI security attacks, such as prompt injection and data extraction?"),
+             p("3. How serious are AI-related vulnerabilities, and which companies or products have the most reported bugs?"),
+             p("4. Do AI vulnerabilities come from new types of flaws, or classic software weaknesses on MITRE Top 25 lists?"),
+             br(),
+             
+             p("Data Acquisition & Wranling"),
+             p("We combined 7,071 AI-related CVEs from three sources: AI Sec Watch, the National Vulnerability Database (NVD), and web-scraped MITRE Top 25 Weaknesses (2023-2026). We cleaned and joined the datasets by CVE ID and CWE weakness ID, over 3,300 vendor names, and used tidytext to analyze attack descriptions."),
+             p("GitHub Repository: https://github.com/IsaacAguilar1-tech/SDS264_Final_Project"),
              br(),
              
              p("What we found"),
@@ -83,7 +94,7 @@ ui <- fluidPage(
                column(4,
                       wellPanel(
                         p("1. A real surge in 2026"),
-                        p("AI vulnerabilities grew from less than 1% of all the CVEs in 2023 to 4-5% in 2026. Our NVD keyword search confirmed this isn't just from better tracking reports jumped nearly 5x during 2026.")
+                        p("AI vulnerabilities grew from less than 1% of all the CVEs in 2023 to 4-5% in 2026. Our independent NVD keyword search confirmed this isn't just from better tracking reports jumped nearly 5x during 2026.")
                       )
                       ),
                column(4,
@@ -196,6 +207,22 @@ ui <- fluidPage(
                  tableOutput("mitre_table")
                )
              )
+             ),
+    
+    # Conclusion tab
+    tabPanel("Conclusion",
+             br(),
+             p("Key Takeaways"),
+             p("1. Rapid Growth is real: AI related vulnerabilities jumped sharply in 2026, rising from under 1% of all CVEs in 2023 to about 4-5% in 2026. Validating against raw NVD descriptions confirmed this surge is real."),
+             p("2. AI Agents Expanded the Attack Surface: Prompt injection and command execution are no longer about chatbot text-attackers are exploiting MCP servers, file-access tools, and agent workflows to run code and local systems."),
+             p("3. Volume Does not equal higher risk: While OpenClaw had the highest number of reported CVEs (675), tools like Flowise and Langflow carried much higher average severity scores and real-world exploitation probabilities (EPSS)"),
+             p("4. Old bugs in new tech: two out of three (66.4%) of AI vulnerabilities with weakness IDs stem from MITRE Top 25 flaws like Server-Side Request Forgery (CWE-918) and Path Traversal (CWE-22), showing that basic web and file security practices remain critical."),
+             br(),
+             p("Limitations"),
+             p("Because AI Sec Watch didn't start actively collecting data until February 2026, earlier years likely undercount the true number of AI bugs. Also, the attack types were labeled by an AI model, so some categories aren't 100% perfect, and popular open-source tools naturally get tested more than private ones."),
+             br(),
+             p("Future Directions"),
+             p("If we kept working on this project, we would look at how fast companies actually fix these bugs after they are reported, update our keyword search as new AI agent tools come out, and compare open-source vs closed-source AI products.")
              )
   )
 )
