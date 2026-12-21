@@ -1576,8 +1576,8 @@
       }
     },
     "ggstream": {
-      "Source": "URL",
-      "Repository": "CRAN",
+      "Source": "github",
+      "Repository": null,
       "description": {
         "Package": "ggstream",
         "Title": "Create Streamplots in 'ggplot2'",
@@ -1591,15 +1591,21 @@
         "Imports": "ggplot2, purrr, dplyr, stats, magrittr, tidyr, forcats",
         "RoxygenNote": "7.1.1",
         "Suggests": "testthat (>= 2.1.0)",
+        "RemoteType": "github",
+        "RemoteHost": "api.github.com",
+        "RemoteRepo": "ggstream",
+        "RemoteUsername": "davidsjoberg",
+        "RemoteRef": "HEAD",
+        "RemoteSha": "a64b8d0eff8927b4641c1f10307986154ba4dd25",
+        "GithubRepo": "ggstream",
+        "GithubUsername": "davidsjoberg",
+        "GithubRef": "HEAD",
+        "GithubSHA1": "a64b8d0eff8927b4641c1f10307986154ba4dd25",
         "NeedsCompilation": "no",
-        "Packaged": "2026-12-21 07:19:18 UTC; ic",
+        "Packaged": "2026-12-21 08:05:12 UTC; ic",
         "Author": "David Sjoberg [aut, cre]",
         "Maintainer": "David Sjoberg <dav.sjob@gmail.com>",
-        "Repository": "CRAN",
-        "Date/Publication": "2021-05-06 07:50:03 UTC",
-        "RemoteType": "url",
-        "RemoteUrl": "https://cran.r-project.org/src/contrib/Archive/ggstream/ggstream_0.1.0.tar.gz",
-        "Built": "R 4.6.1; ; 2026-12-21 07:19:18 UTC; unix"
+        "Built": "R 4.6.1; ; 2026-12-21 08:05:12 UTC; unix"
       }
     },
     "glue": {
