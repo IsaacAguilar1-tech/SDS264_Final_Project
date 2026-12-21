@@ -17,6 +17,7 @@ word_tfidf <- read_csv("data/word_tfidf.csv")
 navy <- "#2b4c7e"
 orange <- "#e07b39"
 light_gray <- "#d9dee5"
+green <- "#286658"
 
 # same look for every plot
 my_theme <- theme_minimal(base_size = 15) +
@@ -69,6 +70,41 @@ ui <- fluidPage(
   ),
   
   tabsetPanel(
+    
+    # Overview tab
+    tabPanel("Overview",
+             br(),
+             p("The Rise of AI Security Vulnerabilities (2023-2026"),
+             p("As more companies use large language models (LLMs), AI agents and Model Context Protocol (MCP) servers, attackers are finding new ways to exploit them. We combined around 7,000 AI-related CVEs from AI Sec Watch, the National Vulnerability Database (NVD), and MITRE's Top 25 Weaknesses to see how threats are growing, and how they work, and which tools are effected."),
+             br(),
+             
+             p("What we found"),
+             fluidRow(
+               column(4,
+                      wellPanel(
+                        p("1. A real surge in 2026"),
+                        p("AI vulnerabilities grew from less than 1% of all the CVEs in 2023 to 4-5% in 2026. Our NVD keyword search confirmed this isn't just from better tracking reports jumped nearly 5x during 2026.")
+                      )
+                      ),
+               column(4,
+                      wellPanel(
+                        p("2. Agents and tools are the targets"),
+                        p("Top words in prompt injection CVEs like command, agent, tool, mcp, and shell-show attackers are hijacking AI agents to run code and access local files.")
+                      )
+                      ),
+               column(4,
+                      wellPanel(
+                        p("3. Classic flaws in new tech"),
+                        p("Around 66% of AI CVEs with weakness IDs are on the MITRE Top 25 list, led by Server-Side Request Forgery (CWE-918) and Path Traversal (CWE-22). OpenClaw had the most reports with 675 CVEs.")
+                      )
+                      )
+             ),
+             br(),
+             p("About our data"),
+             p("AI Sec Watch: Gives us AI related CVEs, severity levels, EPSS attack probabilities, and AI labeled attack types. Collection started in February 2026, so ealier years have fewer records."),
+             p("NVD API: Gives us official CVE descriptions and monthly totals so we can measure AI CVEs as a share of all bugs."),
+             p("MITRE TOP 25: Matches each CVE's weakness ID (CWE) to MITRE's list of the most dangerous software flaws.")
+    ),
     
     # Tab 1
     tabPanel("Trends",
@@ -141,7 +177,26 @@ ui <- fluidPage(
                    style = "color:gray;")
                )
              )
-    )
+    ),
+    
+    # Tab 4
+    tabPanel("MITRE Top 25",
+             br(),
+             sidebarLayout(
+               sidebarPanel(
+                 selectInput("mitre_year", "Year",
+                             choices = c("All years", "2023", "2024", "2025", "2026"),
+                             selected = "All years"),
+                 p("66.4% of AI CVEs with a weakness ID match MITRE's Top 25 most dangerous software weaknesses for that year.")
+               ),
+               mainPanel(
+                 plotOutput("mitre_plot", height = "420px"),
+                 br(),
+                 p("Most common MITRE Top 25 weaknesses found in AI vulnerabilities:"),
+                 tableOutput("mitre_table")
+               )
+             )
+             )
   )
 )
 
@@ -302,6 +357,29 @@ server <- function(input, output) {
       mutate(epss_score = scales::percent(epss_score, accuracy = 0.1)) |>
       select(cve_id, vendor, title, severity, cvss_score, epss_score)
   })
+  
+  # MITRE Top 25 plot
+  output$mitre_plot <- renderPlot({
+    df <- ai_final |>
+      filter(!is.na(top25_cwe))
+    if (input$mitre_year != "All years") {
+      df <- df |> 
+        filter(year == input$mitre_year)
+    }
+    
+    df |> 
+      count(top25_cwe, sort = TRUE) |> 
+      head(10) |> 
+      ggplot(aes(x = n, y = fct_reorder(top25_cwe, n))) +
+      geom_col(fill = green) +
+      labs(
+        x = "Number of AI CVEs",
+        y = NULL,
+        title = "Top 10 MITRE Top 25 weaknesses in AI CVEs"
+      ) +
+      my_theme
+  })
+  
 }
 
 shinyApp(ui, server)
