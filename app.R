@@ -81,7 +81,6 @@ ui <- fluidPage(
   
   tabsetPanel(
     
-<<<<<<< HEAD
     # About
     tabPanel("About",
              br(),
@@ -122,14 +121,13 @@ ui <- fluidPage(
                           h3(icon("database"), " Our data"),
                           tags$ul(
                             tags$li(a("AI Sec Watch (version 5.0)",
-                                      href = "https://zenodo.org/records/24798063", target = "_blank"),),
+                                      href = "https://zenodo.org/records/24798063", target = "_blank")),
                             tags$li(a("National Vulnerability Database (NVD) API",
-                                      href = "https://nvd.nist.gov/developers/vulnerabilities", target = "_blank"),),
+                                      href = "https://nvd.nist.gov/developers/vulnerabilities", target = "_blank")),
                             tags$li(a("MITRE CWE Top 25",
-                                      href = "https://cwe.mitre.org/top25/", target = "_blank"),)
+                                      href = "https://cwe.mitre.org/top25/", target = "_blank"))
                           )
-                      ),
-                      
+                      )
                ),
                
                # right side: picture and credits
@@ -143,52 +141,6 @@ ui <- fluidPage(
                       p("By Jimale and Isaac, SDS 264, Fall 2026", style = "color:gray;")
                )
              )
-=======
-    # Overview tab / Intro
-    tabPanel("Overview",
-             br(),
-             p("Authors: Jimale and Isaac"),
-             br(),
-             p("Introduction"),
-             p("As more companies use large language models (LLMs), AI agents and Model Context Protocol (MCP) servers, attackers are finding new ways to exploit them. In this project, we investigate four main qustions:"),
-             p("1. Has the number of AI-related vulnerabilities increased from 2023 to 2026?"),
-             p("2, What are the most common types of AI security attacks, such as prompt injection and data extraction?"),
-             p("3. How serious are AI-related vulnerabilities, and which companies or products have the most reported bugs?"),
-             p("4. Do AI vulnerabilities come from new types of flaws, or classic software weaknesses on MITRE Top 25 lists?"),
-             br(),
-             
-             p("Data Acquisition & Wranling"),
-             p("We combined 7,071 AI-related CVEs from three sources: AI Sec Watch, the National Vulnerability Database (NVD), and web-scraped MITRE Top 25 Weaknesses (2023-2026). We cleaned and joined the datasets by CVE ID and CWE weakness ID, over 3,300 vendor names, and used tidytext to analyze attack descriptions."),
-             p("GitHub Repository: https://github.com/IsaacAguilar1-tech/SDS264_Final_Project"),
-             br(),
-             
-             p("What we found"),
-             fluidRow(
-               column(4,
-                      wellPanel(
-                        p("1. A real surge in 2026"),
-                        p("AI vulnerabilities grew from less than 1% of all the CVEs in 2023 to 4-5% in 2026. Our independent NVD keyword search confirmed this isn't just from better tracking reports jumped nearly 5x during 2026.")
-                      )
-                      ),
-               column(4,
-                      wellPanel(
-                        p("2. Agents and tools are the targets"),
-                        p("Top words in prompt injection CVEs like command, agent, tool, mcp, and shell-show attackers are hijacking AI agents to run code and access local files.")
-                      )
-                      ),
-               column(4,
-                      wellPanel(
-                        p("3. Classic flaws in new tech"),
-                        p("Around 66% of AI CVEs with weakness IDs are on the MITRE Top 25 list, led by Server-Side Request Forgery (CWE-918) and Path Traversal (CWE-22). OpenClaw had the most reports with 675 CVEs.")
-                      )
-                      )
-             ),
-             br(),
-             p("About our data"),
-             p("AI Sec Watch: Gives us AI related CVEs, severity levels, EPSS attack probabilities, and AI labeled attack types. Collection started in February 2026, so ealier years have fewer records."),
-             p("NVD API: Gives us official CVE descriptions and monthly totals so we can measure AI CVEs as a share of all bugs."),
-             p("MITRE TOP 25: Matches each CVE's weakness ID (CWE) to MITRE's list of the most dangerous software flaws.")
->>>>>>> f26104c6efb16f6b05ec7e73b9f86ad68c78b3ee
     ),
     
     # Tab 1
@@ -281,23 +233,23 @@ ui <- fluidPage(
                  tableOutput("mitre_table")
                )
              )
-             ),
+    ),
     
     # Conclusion tab
     tabPanel("Conclusion",
              br(),
-             p("Key Takeaways"),
+             h3("Key Takeaways", style = paste0("color:", navy, ";")),
              p("1. Rapid Growth is real: AI related vulnerabilities jumped sharply in 2026, rising from under 1% of all CVEs in 2023 to about 4-5% in 2026. Validating against raw NVD descriptions confirmed this surge is real."),
-             p("2. AI Agents Expanded the Attack Surface: Prompt injection and command execution are no longer about chatbot text-attackers are exploiting MCP servers, file-access tools, and agent workflows to run code and local systems."),
-             p("3. Volume Does not equal higher risk: While OpenClaw had the highest number of reported CVEs (675), tools like Flowise and Langflow carried much higher average severity scores and real-world exploitation probabilities (EPSS)"),
+             p("2. AI Agents Expanded the Attack Surface: Prompt injection and command execution are no longer about chatbot text. Attackers are exploiting MCP servers, file-access tools, and agent workflows to run code and local systems."),
+             p("3. Volume does not equal higher risk: While OpenClaw had the highest number of reported CVEs (675), tools like Flowise and Langflow carried much higher average severity scores and real-world exploitation probabilities (EPSS)"),
              p("4. Old bugs in new tech: two out of three (66.4%) of AI vulnerabilities with weakness IDs stem from MITRE Top 25 flaws like Server-Side Request Forgery (CWE-918) and Path Traversal (CWE-22), showing that basic web and file security practices remain critical."),
              br(),
-             p("Limitations"),
+             h3("Limitations", style = paste0("color:", navy, ";")),
              p("Because AI Sec Watch didn't start actively collecting data until February 2026, earlier years likely undercount the true number of AI bugs. Also, the attack types were labeled by an AI model, so some categories aren't 100% perfect, and popular open-source tools naturally get tested more than private ones."),
              br(),
-             p("Future Directions"),
+             h3("Future Directions", style = paste0("color:", navy, ";")),
              p("If we kept working on this project, we would look at how fast companies actually fix these bugs after they are reported, update our keyword search as new AI agent tools come out, and compare open-source vs closed-source AI products.")
-             )
+    )
   )
 )
 
@@ -479,6 +431,21 @@ server <- function(input, output) {
         title = "Top 10 MITRE Top 25 weaknesses in AI CVEs"
       ) +
       my_theme
+  })
+  
+  # MITRE Top 25 table with the weakness names
+  output$mitre_table <- renderTable({
+    df <- ai_final |>
+      filter(!is.na(top25_cwe))
+    if (input$mitre_year != "All years") {
+      df <- df |>
+        filter(year == input$mitre_year)
+    }
+    
+    df |>
+      count(top25_cwe, top25_name, sort = TRUE) |>
+      head(10) |>
+      rename(CWE = top25_cwe, Weakness = top25_name, `AI CVEs` = n)
   })
   
 }
